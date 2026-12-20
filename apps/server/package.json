@@ -1,0 +1,23 @@
+{
+  "name": "@autocomps/server",
+  "version": "0.1.0",
+  "private": true,
+  "description": "AutoComps API: runs autocomps through a swappable AI provider (Gemini first).",
+  "type": "module",
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@autocomps/core": "*",
+    "@google/genai": "^3.12.0",
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3",
+    "tsx": "^4.23.16"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12"
+  }
+}
