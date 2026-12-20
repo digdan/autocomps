@@ -40,6 +40,7 @@ export function normalizeCompResponse(raw: unknown): ModelCompResponse {
   const id = isObj(r.identification) ? r.identification : {};
   const risk = s(r.riskLevel).toLowerCase() as RiskLevel;
   const confidence = Number(r.confidence);
+  const tag = isObj(r.priceTag) ? r.priceTag : {};
   return {
     identification: {
       name: s(id.name),
@@ -49,6 +50,7 @@ export function normalizeCompResponse(raw: unknown): ModelCompResponse {
       era: s(id.era),
       category: s(id.category),
     },
+    priceTag: { found: tag.found === true || tag.found === 'true', price: s(tag.price), text: s(tag.text) },
     conditionAssessment: s(r.conditionAssessment),
     flaws: list(r.flaws),
     missingAccessories: list(r.missingAccessories),

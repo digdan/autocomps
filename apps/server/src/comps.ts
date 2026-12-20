@@ -2,10 +2,9 @@ import {
   COMP_RESPONSE_SCHEMA,
   DEFAULT_SETTINGS,
   LEARN_MORE_SCHEMA,
-  assessComp,
   buildCompPrompt,
   buildLearnMorePrompt,
-  computeFlipMath,
+  evaluateComp,
   normalizeCompResponse,
   normalizeLearnMore,
   type CompItem,
@@ -24,11 +23,8 @@ export class ValidationError extends Error {
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v);
 
-function num(v: unknown, field: string, fallback?: number): number {
-  if (v === undefined || v === null || v === '') {
-    if (fallback !== undefined) return fallback;
-    throw new ValidationError(`${field} is required.`);
-  }
+function num<F extends number | null>(v: unknown, field: string, fallback: F): number | F {
+  if (v === undefined || v === null || v === '') return fallback;
   const n = typeof v === 'number' ? v : Number(v);
   if (!Number.isFinite(n) || n < 0) throw new ValidationError(`${field} must be a number of 0 or more.`);
   return n;
@@ -43,7 +39,7 @@ export function parseItem(v: unknown): CompItem {
   return {
     title: text(v.title, 200),
     description: text(v.description, 4000),
-    askingPrice: num(v.askingPrice, 'askingPrice'),
+    askingPrice: num(v.askingPrice, 'askingPrice', null),
     acquisitionCost: num(v.acquisitionCost, 'acquisitionCost', 0),
     currencyCode,
   };
@@ -86,9 +82,17 @@ export class CompService {
       webSearch: true,
     });
     const response = normalizeCompResponse(json);
-    const math = computeFlipMath(item, response, settings);
-    const assessment = assessComp(item, response, math, settings);
-    return { provider: provider.id, model, createdAt: new Date().toISOString(), response, math, assessment, sources };
+    const { pricing, math, assessment } = evaluateComp(item, response, settings);
+    return {
+      provider: provider.id,
+      model,
+      createdAt: new Date().toISOString(),
+      response,
+      pricing,
+      math,
+      assessment,
+      sources,
+    };
   }
 
   async learnMore(input: { item: CompItem; comp: unknown; model?: string }): Promise<LearnMoreResult> {

@@ -1,4 +1,4 @@
-import type { RiskLevel, Verdict } from '@autocomps/core';
+import type { CompResult, RiskLevel, Verdict } from '@autocomps/core';
 
 export const colors = {
   brand: '#0F7B4F',
@@ -22,6 +22,14 @@ export const verdictStyle: Record<Verdict, { label: string; color: string; bg: s
   pass: { label: 'PASS', color: colors.danger, bg: colors.dangerSoft },
   unknown: { label: 'NO COMPS', color: colors.muted, bg: colors.neutralSoft },
 };
+
+/** "Unknown" means no comps, unless comps were found and only the price is missing. */
+export function verdictLabel(result: CompResult) {
+  if (result.assessment.verdict === 'unknown' && result.math.marketAverage && result.pricing?.source === 'none') {
+    return { ...verdictStyle.unknown, label: 'NO PRICE' };
+  }
+  return verdictStyle[result.assessment.verdict];
+}
 
 export const riskStyle: Record<RiskLevel, { label: string; color: string; bg: string }> = {
   low: { label: 'Low risk', color: colors.brand, bg: colors.brandSoft },

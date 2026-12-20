@@ -54,12 +54,12 @@ export default function NewCompScreen() {
 
   const submit = async () => {
     const askingPrice = parseAmount(price);
-    if (askingPrice === null) {
-      Alert.alert('Add the price', 'Enter the asking price or the offer you plan to make. Use 0 if it is free.');
-      return;
-    }
     if (!media.length && !title.trim() && !description.trim()) {
       Alert.alert('Add a photo or description', 'AutoComps needs at least a photo, a title or a description to identify the item.');
+      return;
+    }
+    if (askingPrice === null && !media.length) {
+      Alert.alert('Add the price', 'Enter the asking price, or add a photo of the price tag. Use 0 if it is free.');
       return;
     }
     setSubmitting(true);
@@ -108,7 +108,7 @@ export default function NewCompScreen() {
           ) : null}
         </ScrollView>
 
-        <Field label="Offer / asking price" required>
+        <Field label="Offer / asking price" hint="Leave blank to read it from a price tag in your photos.">
           <View style={styles.moneyInput}>
             <Text style={styles.currency}>{settings.currencyCode}</Text>
             <TextInput

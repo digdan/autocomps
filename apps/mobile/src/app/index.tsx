@@ -6,7 +6,7 @@ import { MediaThumb } from '@/components/media-thumb';
 import { Pill, text } from '@/components/ui';
 import { useComps, type CompRecord } from '@/lib/db';
 import { money, relativeTime } from '@/lib/format';
-import { colors, radius, riskStyle, space, verdictStyle } from '@/lib/theme';
+import { colors, radius, riskStyle, space, verdictLabel } from '@/lib/theme';
 
 export default function HistoryScreen() {
   const comps = useComps();
@@ -26,6 +26,7 @@ function CompRow({ comp }: { comp: CompRecord }) {
   const r = comp.result;
   const title = r?.response.identification.name || comp.item.title || 'Unidentified item';
   const currency = comp.item.currencyCode;
+  const paid = r?.pricing ? r.pricing.askingPrice : comp.item.askingPrice;
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/comp/[id]', params: { id: comp.id } })}
@@ -36,7 +37,7 @@ function CompRow({ comp }: { comp: CompRecord }) {
           {title}
         </Text>
         <Text style={text.muted}>
-          Paid {money(comp.item.askingPrice, currency)}
+          {paid === null ? (comp.status === 'running' ? 'Reading price tag…' : 'No price') : `${r?.pricing?.source === 'price_tag' ? 'Tag' : 'Paid'} ${money(paid, currency)}`}
           {r?.math.marketAverage ? ` · Sells ~${money(r.math.marketAverage.salePrice, currency)}` : ''}
           {' · '}
           {relativeTime(comp.createdAt)}
@@ -51,9 +52,9 @@ function CompRow({ comp }: { comp: CompRecord }) {
             <Pill label="Failed" color={colors.danger} bg={colors.dangerSoft} />
           ) : r ? (
             <>
-              <Pill {...verdictStyle[r.assessment.verdict]} />
+              <Pill {...verdictLabel(r)} />
               <Pill {...riskStyle[r.assessment.riskLevel]} />
-              {r.math.marketAverage ? (
+              {r.math.marketAverage && r.pricing?.source !== 'none' ? (
                 <Text style={[styles.profit, { color: r.math.marketAverage.netProfit >= 0 ? colors.brand : colors.danger }]}>
                   {r.math.marketAverage.netProfit >= 0 ? '+' : ''}
                   {money(r.math.marketAverage.netProfit, currency)}

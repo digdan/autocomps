@@ -26,6 +26,7 @@ export const MOCK_COMP: ModelCompResponse = {
     era: '1957–1968',
     category: 'Vintage kitchenware',
   },
+  priceTag: { found: true, price: '6.00', text: '$6' },
   conditionAssessment: 'Bright pattern with light utensil marks inside; no chips visible.',
   flaws: ['Light utensil marks on the interior'],
   missingAccessories: [],

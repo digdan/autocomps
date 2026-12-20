@@ -36,6 +36,14 @@ export const COMP_RESPONSE_SCHEMA: JsonSchema = obj({
     },
     'Exact identification from the photos and text.',
   ),
+  priceTag: obj(
+    {
+      found: { type: 'boolean', description: 'True only if a price tag, sticker or sign with a readable price is visible.' },
+      price: str(`The price on the tag. ${PRICE}`),
+      text: str('The tag text as written, e.g. "$4.99" or "2 for $5". Empty if none.'),
+    },
+    'Any price tag, sticker or price sign visible in the photos or videos.',
+  ),
   conditionAssessment: str('Condition as seen in the photos, in one or two sentences.'),
   flaws: strList('Flaws or signs of wear seen in the photos that the text does not mention.'),
   missingAccessories: strList('Parts, accessories, boxes or manuals that appear to be missing.'),

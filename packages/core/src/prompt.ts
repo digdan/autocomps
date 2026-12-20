@@ -28,8 +28,11 @@ function feeClause(settings: FlipSettings, currencyCode: string): string {
 export function buildCompPrompt(item: CompItem, settings: FlipSettings, media: PromptMedia): string {
   const title = item.title.trim() || '(not given: identify the item from the photos)';
   const description = item.description.trim() || '(none)';
-  const asking = formatMoney(item.askingPrice, item.currencyCode);
   const shipping = formatMoney(item.acquisitionCost, item.currencyCode);
+  const buyPrice =
+    item.askingPrice === null
+      ? `not entered: read it from a price tag, sticker or sign in the photos if one is visible (+ ${shipping} other costs)`
+      : `${formatMoney(item.askingPrice, item.currencyCode)} + ${shipping}`;
   const flatFee = feeClause(settings, item.currencyCode);
   const target = `${settings.targetMarkupPercent}%`;
   const attached =
@@ -42,7 +45,7 @@ export function buildCompPrompt(item: CompItem, settings: FlipSettings, media: P
 **Item Details:**
 - Title: ${title}
 - Description: ${description}
-- Asking / Buy Price: ${asking} + ${shipping}
+- Asking / Buy Price: ${buyPrice}
 - ${attached}
 
 **Your Tasks:**
@@ -58,6 +61,7 @@ I am standing in a garage sale, thrift store or antique store deciding right now
 - List what this item sells for in each condition grade ("conditionPricing").
 - Rate the risk of losing money ("riskLevel") and list the specific risks ("riskFactors"): fakes and reproductions, untested electronics, hidden damage, thin or inconsistent comps, slow sell-through, fragile or oversized shipping.
 - Put each thing to check or ask the seller in "questionsForSeller".
+- If a price tag, sticker or price sign is visible and readable, report it in "priceTag"; otherwise set "found" to false. Never guess a tag price you cannot read.${item.askingPrice === null ? ' Use the tag price as my buy price for the profit math.' : ''}
 - Give "confidence" from 0 to 1 for the identification and comps. Be honest: if the photos are unclear or comps are thin, say so and lower it.
 
 **Answer format:** Reply with JSON only, matching the response schema. Give every price as a plain decimal number in ${item.currencyCode}, such as "123.45", with no currency symbol. "estimatedShipping" is what shipping the item to a buyer will cost. Put your full write-up of all four tasks in "analysis" as plain text. If you can't find sold comps for this exact item, leave the prices empty and say why in "analysis".`;
@@ -74,7 +78,7 @@ export function buildLearnMorePrompt(item: CompItem, comp: ModelCompResponse): s
 - Category: ${id.category || 'unknown'}
 - Condition seen: ${comp.conditionAssessment || 'unknown'}
 - Comp prices (${item.currencyCode}): quick sale ${comp.quickSalePrice || '?'}, market average ${comp.marketAveragePrice || '?'}, top dollar ${comp.topDollarPrice || '?'}
-- Asking price: ${formatMoney(item.askingPrice, item.currencyCode)}
+- Asking price: ${item.askingPrice === null ? 'unknown' : formatMoney(item.askingPrice, item.currencyCode)}
 
 Search recent sold listings and collector or reseller sources, then explain:
 1. Exactly what makes this item sell for that price: the price drivers, most important first, with numbers.

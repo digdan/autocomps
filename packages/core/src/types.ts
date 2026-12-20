@@ -3,12 +3,28 @@ export interface CompItem {
   /** Optional: the model identifies the item from the photos when this is empty. */
   title: string;
   description: string;
-  /** The price the seller is asking, or the offer the user plans to make. */
-  askingPrice: number;
+  /**
+   * The price the seller is asking, or the offer the user plans to make.
+   * Null when left blank: the model then reads it from a price tag in the photos.
+   */
+  askingPrice: number | null;
   /** Any extra cost to get the item in hand (delivery, buyer's premium). Usually 0 at a yard sale. */
   acquisitionCost: number;
   /** ISO 4217 code, e.g. "USD". */
   currencyCode: string;
+}
+
+/** A CompItem whose buy price is known (typed in or read from a tag). */
+export type PricedItem = CompItem & { askingPrice: number };
+
+export type PriceSource = 'user' | 'price_tag' | 'none';
+
+export interface Pricing {
+  /** The buy price the math used, or null when none was entered or found. */
+  askingPrice: number | null;
+  source: PriceSource;
+  /** What the tag said, when one was read. */
+  tagText: string;
 }
 
 /** The user's resale assumptions, set in Settings. */
@@ -51,6 +67,8 @@ export interface ModelCompResponse {
     era: string;
     category: string;
   };
+  /** A price tag, sticker or sign seen in the photos. */
+  priceTag: { found: boolean; price: string; text: string };
   conditionAssessment: string;
   flaws: string[];
   missingAccessories: string[];
@@ -114,6 +132,7 @@ export interface CompResult {
   model: string;
   createdAt: string;
   response: ModelCompResponse;
+  pricing: Pricing;
   math: FlipMath;
   assessment: CompAssessment;
   sources: WebSource[];

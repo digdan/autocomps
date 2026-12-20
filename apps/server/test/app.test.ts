@@ -65,6 +65,20 @@ describe('API', () => {
     expect(call.prompt).toContain('clears a 100% net markup');
   });
 
+  it('uses the price tag when no price was entered', async () => {
+    const { app, provider } = setup();
+    const photo = new File([new Uint8Array([1])], 'a.jpg', { type: 'image/jpeg' });
+    const res = await app.request('/v1/comps', {
+      method: 'POST',
+      body: compForm({ item: { title: 'Pyrex bowl', currencyCode: 'USD' } }, [photo]),
+    });
+    expect(res.status).toBe(200);
+    const result = (await res.json()) as CompResult;
+    expect(result.pricing).toEqual({ askingPrice: 6, source: 'price_tag', tagText: '$6' });
+    expect(result.math.totalCost).toBe(6);
+    expect(provider.calls[0].prompt).toContain('read it from a price tag');
+  });
+
   it('routes to the model the app picked', async () => {
     const { app, provider } = setup();
     const res = await app.request('/v1/comps', { method: 'POST', body: compForm({ item, model: 'test-pro' }) });

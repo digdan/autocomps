@@ -5,15 +5,16 @@ import {
   assessComp,
   buildCompPrompt,
   computeFlipMath,
+  evaluateComp,
   extractJson,
   normalizeCompResponse,
   parsePrice,
-  type CompItem,
+  type PricedItem,
   type FlipSettings,
   type ModelCompResponse,
 } from '../src';
 
-const item: CompItem = { title: 'Pyrex bowl', description: '', askingPrice: 5, acquisitionCost: 0, currencyCode: 'USD' };
+const item: PricedItem = { title: 'Pyrex bowl', description: '', askingPrice: 5, acquisitionCost: 0, currencyCode: 'USD' };
 const settings: FlipSettings = { targetMarkupPercent: 50, marketplaceFeePercent: 10, flatFeePerOrder: 0 };
 
 function response(overrides: Partial<ModelCompResponse> = {}): ModelCompResponse {
@@ -151,5 +152,41 @@ describe('free items', () => {
     expect(m.marketAverage?.roiPercent).toBeNull();
     expect(m.clearsTarget).toBe(true);
     expect(assessComp(free, r, m, settings).headline).toBe('Buy it. About $26.00 profit at the market price.');
+  });
+});
+
+describe('price tags', () => {
+  const tagged = (found: boolean, price = '7.50', text = '$7.50') => response({ priceTag: { found, price, text } });
+
+  it('uses the tag price when no price was entered', () => {
+    const e = evaluateComp({ ...item, askingPrice: null }, tagged(true), settings);
+    expect(e.pricing).toEqual({ askingPrice: 7.5, source: 'price_tag', tagText: '$7.50' });
+    expect(e.math.totalCost).toBe(7.5);
+    expect(e.assessment.reasons[0]).toBe('Buy price $7.50 read from the price tag.');
+  });
+
+  it('keeps the entered price and notes a different tag', () => {
+    const e = evaluateComp(item, tagged(true), settings);
+    expect(e.pricing.source).toBe('user');
+    expect(e.math.totalCost).toBe(5);
+    expect(e.assessment.reasons.at(-1)).toMatch(/tag says \$7\.50/);
+  });
+
+  it('ignores an unreadable tag', () => {
+    const e = evaluateComp({ ...item, askingPrice: null }, tagged(false, '3'), settings);
+    expect(e.pricing.source).toBe('none');
+  });
+
+  it('gives a max offer instead of a verdict when there is no price at all', () => {
+    const e = evaluateComp({ ...item, askingPrice: null }, tagged(false, ''), settings);
+    expect(e.pricing).toEqual({ askingPrice: null, source: 'none', tagText: '' });
+    expect(e.assessment.verdict).toBe('unknown');
+    expect(e.assessment.headline).toBe('No price entered or found on a tag. Pay up to $17.33 to hit your 50% target.');
+  });
+
+  it('asks the model to read the tag when the price is blank', () => {
+    const p = buildCompPrompt({ ...item, askingPrice: null }, DEFAULT_SETTINGS, { photos: 1, videos: 0 });
+    expect(p).toContain('Asking / Buy Price: not entered: read it from a price tag');
+    expect(p).toContain('Use the tag price as my buy price');
   });
 });

@@ -10,7 +10,7 @@ import { Bullets, Button, Card, Pill, Row, Section, text } from '@/components/ui
 import { useComp, type CompRecord } from '@/lib/db';
 import { money, priceText } from '@/lib/format';
 import { removeComp, retryComp } from '@/lib/runner';
-import { colors, radius, riskStyle, space, verdictStyle } from '@/lib/theme';
+import { colors, radius, riskStyle, space, verdictLabel } from '@/lib/theme';
 
 export default function CompScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -86,7 +86,8 @@ function Running() {
 function Results({ comp, result }: { comp: CompRecord; result: CompResult }) {
   const { response: r, math, assessment: a } = result;
   const cur = comp.item.currencyCode;
-  const v = verdictStyle[a.verdict];
+  const v = verdictLabel(result);
+  const pricing = result.pricing;
   const idLine = [r.identification.brand, r.identification.model, r.identification.variant, r.identification.era]
     .filter(Boolean)
     .join(' · ');
@@ -109,11 +110,18 @@ function Results({ comp, result }: { comp: CompRecord; result: CompResult }) {
 
       <Section title="The numbers">
         <View style={styles.tiers}>
-          <Tier label="Quick sale" tier={math.quickSale} currency={cur} />
-          <Tier label="Market" tier={math.marketAverage} currency={cur} highlight />
-          <Tier label="Top dollar" tier={math.topDollar} currency={cur} />
+          <Tier showProfit={pricing?.source !== 'none'} label="Quick sale" tier={math.quickSale} currency={cur} />
+          <Tier showProfit={pricing?.source !== 'none'} label="Market" tier={math.marketAverage} currency={cur} highlight />
+          <Tier showProfit={pricing?.source !== 'none'} label="Top dollar" tier={math.topDollar} currency={cur} />
         </View>
-        <Row label="Your cost" value={money(math.totalCost, cur)} />
+        {pricing?.source === 'none' ? (
+          <Row label="Your cost" value="No price entered" />
+        ) : (
+          <Row
+            label={pricing?.source === 'price_tag' ? `Your cost (from tag${pricing.tagText ? `: ${pricing.tagText}` : ''})` : 'Your cost'}
+            value={money(math.totalCost, cur)}
+          />
+        )}
         {math.marketAverage ? (
           <>
             <Row label="Fees at market price" value={money(math.marketAverage.fees, cur)} />
@@ -200,8 +208,20 @@ function Results({ comp, result }: { comp: CompRecord; result: CompResult }) {
   );
 }
 
-function Tier({ label, tier, currency, highlight }: { label: string; tier: TierProfit | null; currency: string; highlight?: boolean }) {
-  const profit = tier?.netProfit ?? null;
+function Tier({
+  label,
+  tier,
+  currency,
+  highlight,
+  showProfit,
+}: {
+  label: string;
+  tier: TierProfit | null;
+  currency: string;
+  highlight?: boolean;
+  showProfit: boolean;
+}) {
+  const profit = showProfit ? (tier?.netProfit ?? null) : null;
   return (
     <View style={[styles.tier, highlight && styles.tierHighlight]}>
       <Text style={styles.tierLabel}>{label}</Text>
@@ -209,7 +229,7 @@ function Tier({ label, tier, currency, highlight }: { label: string; tier: TierP
       <Text style={[styles.tierProfit, { color: profit === null ? colors.muted : profit >= 0 ? colors.brand : colors.danger }]}>
         {profit === null ? '—' : `${profit >= 0 ? '+' : ''}${money(profit, currency)}`}
       </Text>
-      {tier?.roiPercent !== null && tier?.roiPercent !== undefined ? (
+      {showProfit && tier?.roiPercent !== null && tier?.roiPercent !== undefined ? (
         <Text style={text.muted}>{Math.round(tier.roiPercent)}% ROI</Text>
       ) : null}
     </View>

@@ -2,9 +2,12 @@ import { formatMoney } from './prompt';
 import type {
   CompAssessment,
   CompItem,
+  CompResult,
   FlipMath,
   FlipSettings,
   ModelCompResponse,
+  PricedItem,
+  Pricing,
   RiskLevel,
   TierProfit,
   Verdict,
@@ -36,7 +39,7 @@ function tier(salePrice: number | null, cost: number, shipping: number, s: FlipS
 }
 
 /** Profit math is done here, not by the model, so the numbers always add up. */
-export function computeFlipMath(item: CompItem, r: ModelCompResponse, s: FlipSettings): FlipMath {
+export function computeFlipMath(item: PricedItem, r: ModelCompResponse, s: FlipSettings): FlipMath {
   const totalCost = round2(item.askingPrice + item.acquisitionCost);
   const shipping = parsePrice(r.estimatedShipping) ?? 0;
   const quickSale = tier(parsePrice(r.quickSalePrice), totalCost, shipping, s);
@@ -71,7 +74,7 @@ export function riskLevelFromScore(score: number): RiskLevel {
  * seconds. The model's own risk rating is a starting point; thin comps, low
  * confidence, wide price spreads and unmentioned flaws push the risk up.
  */
-export function assessComp(item: CompItem, r: ModelCompResponse, m: FlipMath, s: FlipSettings): CompAssessment {
+export function assessComp(item: PricedItem, r: ModelCompResponse, m: FlipMath, s: FlipSettings): CompAssessment {
   const reasons: string[] = [];
   const confidence = Math.min(1, Math.max(0, Number(r.confidence) || 0));
   let score = RISK_BASE[r.riskLevel] ?? RISK_BASE.medium;
@@ -142,4 +145,46 @@ export function assessComp(item: CompItem, r: ModelCompResponse, m: FlipMath, s:
   }
 
   return { verdict, riskLevel, riskScore, headline, reasons };
+}
+
+/** Picks the buy price: what the user typed, else a price tag the model read, else none. */
+export function resolvePricing(item: CompItem, r: ModelCompResponse): Pricing {
+  const tagPrice = r.priceTag.found ? parsePrice(r.priceTag.price) : null;
+  const tagText = tagPrice !== null ? r.priceTag.text : '';
+  if (item.askingPrice !== null) return { askingPrice: item.askingPrice, source: 'user', tagText };
+  if (tagPrice !== null) return { askingPrice: tagPrice, source: 'price_tag', tagText };
+  return { askingPrice: null, source: 'none', tagText: '' };
+}
+
+/** Everything the app shows beyond the model's answer: buy price, profit math and verdict. */
+export function evaluateComp(
+  item: CompItem,
+  r: ModelCompResponse,
+  s: FlipSettings,
+): Pick<CompResult, 'pricing' | 'math' | 'assessment'> {
+  const pricing = resolvePricing(item, r);
+  const priced: PricedItem = { ...item, askingPrice: pricing.askingPrice ?? 0 };
+  const math = computeFlipMath(priced, r, s);
+  const assessment = assessComp(priced, r, math, s);
+  const money = (n: number) => formatMoney(n, item.currencyCode);
+
+  if (pricing.source === 'none') {
+    // Without a price there is no verdict, but the max offer still tells the user what to pay.
+    assessment.verdict = 'unknown';
+    assessment.reasons = assessment.reasons.filter((reason) => !reason.startsWith('Offer '));
+    if (math.marketAverage) {
+      assessment.headline =
+        math.maxBuyPrice !== null && math.maxBuyPrice > 0
+          ? `No price entered or found on a tag. Pay up to ${money(math.maxBuyPrice)} to hit your ${s.targetMarkupPercent}% target.`
+          : `No price entered or found on a tag, and it doesn't sell for enough to hit your ${s.targetMarkupPercent}% target.`;
+    }
+  } else if (pricing.source === 'price_tag') {
+    assessment.reasons.unshift(`Buy price ${money(pricing.askingPrice!)} read from the price tag.`);
+  } else {
+    const tag = parsePrice(r.priceTag.price);
+    if (r.priceTag.found && tag !== null && Math.abs(tag - pricing.askingPrice!) >= 0.01) {
+      assessment.reasons.push(`The price tag says ${money(tag)}; the math uses the ${money(pricing.askingPrice!)} you entered.`);
+    }
+  }
+  return { pricing, math, assessment };
 }
